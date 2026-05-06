@@ -1,0 +1,23 @@
+{
+  "permissions": {
+    "allow": [
+      "Read(//c/Users/reidv/OneDrive/Documents/Claude/Projectsjob-workflow/skills/**)",
+      "Read(//c/Users/reidv/OneDrive/Documents/ClaudeProjects/job-workflow/skills/**)",
+      "Bash(/c/Users/reidv/OneDrive/Documents/Claude/Projects/job-workflow/scripts/.venv/Scripts/python.exe *)",
+      "Bash(\"/c/Users/reidv/OneDrive/Documents/Claude/Projects/job-workflow/scripts/.venv/Scripts/python.exe\" -m pip install --upgrade pip --quiet)",
+      "Bash(\"/c/Users/reidv/OneDrive/Documents/Claude/Projects/job-workflow/scripts/.venv/Scripts/python.exe\" -m pip install -r \"/c/Users/reidv/OneDrive/Documents/Claude/Projects/job-workflow/scripts/requirements.txt\")",
+      "Bash(python -m venv \"/c/Users/reidv/OneDrive/Documents/Claude/Projects/job-workflow/scripts/.venv\")",
+      "Bash(py --version)",
+      "Bash(python3 -m venv \"/c/Users/reidv/OneDrive/Documents/Claude/Projects/job-workflow/scripts/.venv\")",
+      "PowerShell(Set-Location \"C:\\\\Users\\\\reidv\\\\OneDrive\\\\Documents\\\\Claude\\\\Projects\\\\job-workflow\"; powershell -ExecutionPolicy Bypass -File scripts\\\\bootstrap.ps1 2>&1)",
+      "Bash(claude doctor *)",
+      "PowerShell(Test-Path *)",
+      "PowerShell(& \"$env:APPDATA\\\\npm\\\\node_modules\\\\@anthropic-ai\\\\claude-code\\\\bin\\\\claude.exe\" doctor)",
+      "PowerShell(Get-Content *)",
+      "Read(//c/Users/reidv/AppData/Local/Temp/**)",
+      "PowerShell(& \"C:\\\\Users\\\\reidv\\\\OneDrive\\\\Documents\\\\Claude\\\\Projects\\\\job-workflow\\\\scripts\\\\.venv\\\\Scripts\\\\python.exe\" \"C:\\\\Users\\\\reidv\\\\OneDrive\\\\Documents\\\\Claude\\\\Projects\\\\job-workflow\\\\scripts\\\\run_pipeline.py\" --mock)",
+      "PowerShell(Remove-Item *)",
+      "PowerShell(& \"C:\\\\Users\\\\reidv\\\\OneDrive\\\\Documents\\\\Claude\\\\Projects\\\\job-workflow\\\\scripts\\\\.venv\\\\Scripts\\\\python.exe\" \"C:\\\\Users\\\\reidv\\\\OneDrive\\\\Documents\\\\Claude\\\\Projects\\\\job-workflow\\\\scripts\\\\run_pipeline.py\")"
+    ]
+  }
+}

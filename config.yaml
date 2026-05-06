@@ -1,0 +1,62 @@
+# Job-search pipeline config — edit this, not the code.
+
+# --- SEARCH ---
+# Natural-language queries sent to every source. One posting can only match one query
+# (we dedupe by URL) so be specific.
+queries:
+  - "security engineer new grad"
+  - "SOC analyst entry level"
+  - "detection engineer"
+  - "threat detection engineer junior"
+  - "ML engineer new grad"
+  - "machine learning engineer entry level"
+  - "security researcher junior"
+  - "vulnerability researcher entry level"
+  - "AI safety engineer new grad"
+
+# Locations to search. Use "Remote" and/or geographic strings each source understands.
+locations:
+  - "United States"
+  - "Remote"
+
+# Ignore anything older than this (in hours) when scraping.
+max_age_hours: 72
+
+# --- SOURCES ---
+# Disable any source by setting enabled: false.
+sources:
+  linkedin:
+    enabled: true
+    # Apify actor slug. bebity is well-maintained and hits LinkedIn's public
+    # guest endpoint — no login required.
+    actor: "bebity/linkedin-jobs-scraper"
+    max_per_query: 25
+  jsearch:
+    enabled: true
+    # RapidAPI JSearch aggregates Indeed, ZipRecruiter, Google for Jobs, etc.
+    endpoint: "https://jsearch.p.rapidapi.com/search"
+    max_per_query: 25
+  # Handshake intentionally excluded — ToS forbids automation. Feed jobs manually
+  # via the resume-tailor skill instead.
+
+# --- SCORING ---
+# Master resume path (markdown). Read by score_jobs.py at runtime.
+master_resume_path: "~/job-search/master-resume.md"
+
+# Minimum score to write to the tracker. Below this = discarded silently.
+min_score: 70
+
+# Anthropic model used for scoring. Cheap + fast is right here.
+# Scoring ~100 jobs/day costs ~$0.15 on Haiku.
+scoring_model: "claude-haiku-4-5-20251001"
+
+# --- OUTPUT ---
+tracker_path: "~/job-search/tracker.csv"
+log_path: "~/job-search/pipeline.log"
+state_path: "~/job-search/.seen-jobs.json"   # deduplication state
+
+# --- DIGEST ---
+# Leave "none" to skip email; set to "stdout" to just print; or "gmail" once you
+# wire up SMTP app-password (see .env.example).
+digest_mode: "stdout"
+digest_top_n: 10

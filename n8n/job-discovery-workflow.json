@@ -1,0 +1,271 @@
+{
+  "name": "Job Discovery + AI Match Scoring",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 6 * * *"
+            }
+          ]
+        }
+      },
+      "id": "sched",
+      "name": "Every day at 6 AM",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.1,
+      "position": [200, 300]
+    },
+    {
+      "parameters": {
+        "values": {
+          "string": [
+            {
+              "name": "queries",
+              "value": "=[\"security engineer new grad\",\"SOC analyst entry level\",\"detection engineer\",\"ML engineer new grad\",\"security researcher junior\",\"vulnerability researcher entry level\"]"
+            },
+            {
+              "name": "locations",
+              "value": "=[\"United States\",\"Remote\"]"
+            },
+            {
+              "name": "max_age_hours",
+              "value": "48"
+            },
+            {
+              "name": "master_resume",
+              "value": "PASTE YOUR MASTER RESUME MARKDOWN HERE, OR REPLACE WITH A READ FILE NODE"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "params",
+      "name": "Search parameters",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 2,
+      "position": [420, 300]
+    },
+    {
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      },
+      "id": "splitQ",
+      "name": "Loop per query",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [640, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/bebity~linkedin-jobs-scraper/run-sync-get-dataset-items?token={{ $env.APIFY_TOKEN }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"count\": 50,\n  \"scrapeCompany\": false,\n  \"urls\": [\"https://www.linkedin.com/jobs/search/?keywords=\" + encodeURIComponent($json.queries[$runIndex]) + \"&f_TPR=r172800\"]\n}",
+        "options": {}
+      },
+      "id": "apifyLI",
+      "name": "Apify LinkedIn Scraper",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [860, 220]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://jsearch.p.rapidapi.com/search?query={{ encodeURIComponent($json.queries[$runIndex]) }}&page=1&num_pages=1&date_posted=3days",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "X-RapidAPI-Key", "value": "={{ $env.RAPIDAPI_KEY }}" },
+            { "name": "X-RapidAPI-Host", "value": "jsearch.p.rapidapi.com" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "jsearch",
+      "name": "RapidAPI JSearch (Indeed + others)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [860, 380]
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combinationMode": "mergeByPosition",
+        "options": {}
+      },
+      "id": "merge",
+      "name": "Merge sources",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [1080, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// normalize both API shapes into a common job object\nconst out = [];\nfor (const item of $input.all()) {\n  const d = item.json;\n  // Apify LinkedIn shape\n  if (d.link && d.companyName) {\n    out.push({\n      job_id: require('crypto').createHash('md5').update(d.link).digest('hex'),\n      source: 'linkedin',\n      url: d.link,\n      title: d.title,\n      company: d.companyName,\n      location: d.location,\n      posted: d.postedAt,\n      description: d.description || ''\n    });\n  }\n  // JSearch shape\n  if (d.job_apply_link) {\n    out.push({\n      job_id: d.job_id || require('crypto').createHash('md5').update(d.job_apply_link).digest('hex'),\n      source: d.job_publisher || 'jsearch',\n      url: d.job_apply_link,\n      title: d.job_title,\n      company: d.employer_name,\n      location: (d.job_city ? d.job_city + ', ' : '') + (d.job_country || ''),\n      posted: d.job_posted_at_datetime_utc,\n      description: d.job_description || ''\n    });\n  }\n}\nreturn out.map(j => ({ json: j }));"
+      },
+      "id": "normalize",
+      "name": "Normalize",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1300, 300]
+    },
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "operation": "lookup",
+        "documentId": "={{ $env.TRACKER_SHEET_ID }}",
+        "sheetName": "Jobs",
+        "lookupColumn": "job_id",
+        "lookupValue": "={{ $json.job_id }}",
+        "options": {}
+      },
+      "id": "dedupe",
+      "name": "Skip if already in sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [1520, 300],
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict" },
+          "conditions": [
+            {
+              "leftValue": "={{ $node['Skip if already in sheet'].json ? $node['Skip if already in sheet'].json.job_id : null }}",
+              "rightValue": "",
+              "operator": { "type": "string", "operation": "notExists" }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "ifNew",
+      "name": "New job only",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1740, 300]
+    },
+    {
+      "parameters": {
+        "model": "claude-sonnet-4-6",
+        "options": {
+          "temperature": 0.2,
+          "maxTokens": 500
+        },
+        "messages": {
+          "messageValues": [
+            {
+              "role": "system",
+              "content": "You score how well a job fits a resume. Return strict JSON: {\"score\": 0-100, \"reasoning\": \"one sentence\"}. No preamble."
+            },
+            {
+              "role": "user",
+              "content": "=RESUME:\n{{ $('Search parameters').first().json.master_resume }}\n\nJOB:\nTitle: {{ $json.title }}\nCompany: {{ $json.company }}\nLocation: {{ $json.location }}\nDescription:\n{{ $json.description.substring(0, 4000) }}"
+            }
+          ]
+        }
+      },
+      "id": "score",
+      "name": "Claude: score match",
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1,
+      "position": [1960, 220]
+    },
+    {
+      "parameters": {
+        "jsCode": "const resp = $input.first().json;\nconst text = resp.message?.content || resp.text || resp.content || '';\nlet parsed = { score: 0, reasoning: 'parse error' };\ntry { parsed = JSON.parse(text.match(/\\{[\\s\\S]*\\}/)[0]); } catch (e) {}\nconst base = $('Normalize').first().json;\nreturn [{ json: { ...base, match_score: parsed.score, match_reasoning: parsed.reasoning } }];"
+      },
+      "id": "parseScore",
+      "name": "Parse score",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2180, 220]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "conditions": [
+            {
+              "leftValue": "={{ $json.match_score }}",
+              "rightValue": 70,
+              "operator": { "type": "number", "operation": "gte" }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "threshold",
+      "name": "Score >= 70",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [2400, 220]
+    },
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "operation": "append",
+        "documentId": "={{ $env.TRACKER_SHEET_ID }}",
+        "sheetName": "Jobs",
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "job_id": "={{ $json.job_id }}",
+            "date_added": "={{ new Date().toISOString().split('T')[0] }}",
+            "company": "={{ $json.company }}",
+            "role": "={{ $json.title }}",
+            "location": "={{ $json.location }}",
+            "url": "={{ $json.url }}",
+            "source": "={{ $json.source }}",
+            "match_score": "={{ $json.match_score }}",
+            "match_reasoning": "={{ $json.match_reasoning }}",
+            "status": "NEW"
+          }
+        },
+        "options": {}
+      },
+      "id": "write",
+      "name": "Append to sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [2620, 140]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $env.DIGEST_EMAIL }}",
+        "subject": "=Daily jobs digest — {{ new Date().toLocaleDateString() }}",
+        "message": "=<h3>New jobs scoring ≥ 70 today</h3>\n<p>Check the tracker sheet for the full list. Top 5:</p>\n<ul>{{ $items().slice(0,5).map(i => `<li><b>${i.json.match_score}</b> — <a href='${i.json.url}'>${i.json.title}</a> @ ${i.json.company}</li>`).join('') }}</ul>",
+        "options": {}
+      },
+      "id": "digest",
+      "name": "Email digest (aggregated)",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2,
+      "position": [2840, 340]
+    }
+  ],
+  "connections": {
+    "Every day at 6 AM": { "main": [[{ "node": "Search parameters", "type": "main", "index": 0 }]] },
+    "Search parameters": { "main": [[{ "node": "Loop per query", "type": "main", "index": 0 }]] },
+    "Loop per query": { "main": [[{ "node": "Apify LinkedIn Scraper", "type": "main", "index": 0 }, { "node": "RapidAPI JSearch (Indeed + others)", "type": "main", "index": 0 }]] },
+    "Apify LinkedIn Scraper": { "main": [[{ "node": "Merge sources", "type": "main", "index": 0 }]] },
+    "RapidAPI JSearch (Indeed + others)": { "main": [[{ "node": "Merge sources", "type": "main", "index": 1 }]] },
+    "Merge sources": { "main": [[{ "node": "Normalize", "type": "main", "index": 0 }]] },
+    "Normalize": { "main": [[{ "node": "Skip if already in sheet", "type": "main", "index": 0 }]] },
+    "Skip if already in sheet": { "main": [[{ "node": "New job only", "type": "main", "index": 0 }]] },
+    "New job only": { "main": [[{ "node": "Claude: score match", "type": "main", "index": 0 }]] },
+    "Claude: score match": { "main": [[{ "node": "Parse score", "type": "main", "index": 0 }]] },
+    "Parse score": { "main": [[{ "node": "Score >= 70", "type": "main", "index": 0 }]] },
+    "Score >= 70": { "main": [[{ "node": "Append to sheet", "type": "main", "index": 0 }, { "node": "Email digest (aggregated)", "type": "main", "index": 0 }]] }
+  },
+  "settings": { "executionOrder": "v1" },
+  "meta": {
+    "notes": "Required env vars: APIFY_TOKEN, RAPIDAPI_KEY, TRACKER_SHEET_ID, DIGEST_EMAIL. Also: set up Google Sheets credential (service account) and Anthropic credential in n8n Credentials. Node types reference n8n v1.x — verify names after import and reconnect any red nodes."
+  }
+}
