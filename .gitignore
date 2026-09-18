@@ -1,7 +1,43 @@
+# ── CREDENTIALS & SECRETS ─────────────────────────────────────────────────────
 .env
+.env.*
+!.env.example
+scripts/.env
+scripts/.env.*
+!scripts/.env.example
+*.key
+*.pem
+*.p12
+*.pfx
+credentials.json
+token.json
+*.token
+*_token.json
+oauth_token*
+apollo_key*
+ 
+# ── RESUME & PERSONAL DATA ────────────────────────────────────────────────────
+# Resume files (all PDFs and resume markdown)
+*.pdf
+job-search/master-resume.md
+job-search/tailored/
+ 
+# Personal notes, preferences, and pipeline data
+job-search/achievements.md
+job-search/company-notes.md
+job-search/preferences.md
+job-search/target-roles.md
+job-search/tracker.csv
+job-search/.seen-jobs.json
+job-search/handshake_jobs.csv
+job-search/contact_discovery.log
+ 
+# ── RUNTIME / BUILD ARTIFACTS ─────────────────────────────────────────────────
 *.pyc
 __pycache__/
 state/
 scripts/.venv/
 *.log
 .DS_Store
+Thumbs.db
+ 
